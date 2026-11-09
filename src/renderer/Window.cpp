@@ -16,6 +16,9 @@
 
 #ifdef __LIBVPINBALL__
 #include "lib/src/VPinballLib.h"
+#ifdef __APPLE__
+#include "lib/src/VPinballLib_iOS.h"
+#endif
 #endif
 
 namespace VPX
@@ -174,6 +177,15 @@ Window::Window(const string& title, const Settings& settings, VPXWindowId window
    {
       PLOGE << "Failed to get display refresh rate. VPX will use a 60Hz default which may be wrong and cause bad video synchronization.";
       m_refreshrate = 60;
+   }
+
+   // iPhone/iPad with a 120 Hz screen: play at 60 FPS (default, cooler, less battery) or 120 FPS, as chosen in the in-game menu
+   if (g_isIOS && m_windowId == VPXWindowId::VPXWINDOW_Playfield && !m_isVR)
+   {
+      m_refreshrate = min(m_refreshrate, static_cast<float>(settings.GetPlayer_MobileFrameRate()));
+      #if defined(__LIBVPINBALL__) && defined(__APPLE__)
+         VPinballLib::SetIOSFrameRate(static_cast<int>(m_refreshrate), false);
+      #endif
    }
 
    // Create the window

@@ -98,6 +98,8 @@ While playing, tap the top right corner of the screen (or press *Back* on a cont
 <img src="img/mobile/ingame-menu.webp" width="220">
 </p>
 
+On an iPhone or iPad with a 120 Hz screen, **Frame Rate** switches between *60 FPS* (the default: cooler, uses less battery) and *120 FPS* (smoother, uses more battery). Your choice is remembered.
+
 Most of the menu is settings for sound, graphics, displays, controls and more. The defaults work well on most phones and with most tables, so you rarely need to change anything. When you do, save with the button at the top of the page: **Save Globally** keeps the change for every table, **Save as Table Override** for this table only.
 
 ## Showing the score view

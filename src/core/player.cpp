@@ -46,6 +46,9 @@
 
 #ifdef __LIBVPINBALL__
 #include "lib/src/VPinballLib.h"
+#ifdef __APPLE__
+#include "lib/src/VPinballLib_iOS.h"
+#endif
 #endif
 
 // MSVC Concurrency Viewer support
@@ -2664,9 +2667,60 @@ void Player::SubmitFrame()
    #endif
 }
 
+float Player::GetScreenMaxRefreshRate() const
+{
+   const SDL_DisplayMode* const mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+   return (mode && mode->refresh_rate > 0.f) ? mode->refresh_rate : m_playfieldWnd->GetRefreshRate();
+}
+
+void Player::SetMobileFrameRate(int fps)
+{
+   Settings& settings = g_settingsService.GetAppSettings();
+   settings.SetPlayer_MobileFrameRate(fps, false);
+   settings.Save();
+   const float oldRate = m_playfieldWnd->GetRefreshRate();
+   const float newRate = min(GetScreenMaxRefreshRate(), static_cast<float>(fps));
+   // The frame cap follows the screen, unless a lower one was chosen in the graphics settings
+   const bool followsScreen = m_maxFramerate == oldRate;
+   m_playfieldWnd->SetRefreshRate(newRate);
+   if (followsScreen || m_maxFramerate > newRate)
+      m_maxFramerate = newRate;
+   PLOGI << "Frame rate: " << fps << " FPS chosen, screen asked for " << newRate << " Hz, frame cap " << m_maxFramerate << " FPS";
+   #if defined(__LIBVPINBALL__) && defined(__APPLE__)
+      VPinballLib::SetIOSFrameRate(static_cast<int>(newRate), true);
+   #endif
+}
+
 void Player::FinishFrame()
 {
    m_physics->OnFinishFrame();
+
+   // Frame time log, every 5 s on iOS
+   if (g_isIOS)
+   {
+      const uint64_t now = usec();
+      if (m_frameLogStart == 0 || now - m_frameLogLast > 1000000) // first frame, or back from a pause: start again
+      {
+         m_frameLogStart = now;
+         m_frameLogFrames = 0;
+         m_frameLogWorst = 0;
+      }
+      else
+      {
+         m_frameLogFrames++;
+         m_frameLogWorst = max(m_frameLogWorst, now - m_frameLogLast);
+         if (now - m_frameLogStart >= 5000000)
+         {
+            const double avgMs = (double)(now - m_frameLogStart) / 1000. / (double)m_frameLogFrames;
+            PLOGI << std::format("Frame time: {:.2f} ms average ({:.1f} FPS), worst {:.2f} ms, cap {:.0f} FPS, screen {:.0f} Hz", avgMs, 1000. / avgMs,
+               (double)m_frameLogWorst / 1000., m_maxFramerate, m_playfieldWnd->GetRefreshRate());
+            m_frameLogStart = now;
+            m_frameLogFrames = 0;
+            m_frameLogWorst = 0;
+         }
+      }
+      m_frameLogLast = now;
+   }
 
    if (GetProfilingMode() != PF_DISABLED)
       m_renderer->m_gpu_profiler.EndFrame();

@@ -105,6 +105,21 @@ void HomePage::BuildPage()
             RequestRebuild();
          }));
 
+   // iPhone/iPad with a 120 Hz screen: 60 FPS (default) or 120 FPS, remembered
+   if (g_isIOS && !m_player->m_vrDevice && m_player->GetScreenMaxRefreshRate() > 60.5f)
+   {
+      const bool is120 = m_player->m_playfieldWnd->GetRefreshRate() > 60.5f;
+      AddItem(std::make_unique<InGameUIItem>(is120 ? "Frame Rate: 120 FPS"s : "Frame Rate: 60 FPS"s, ""s,
+         [this]()
+         {
+            const bool to120 = m_player->m_playfieldWnd->GetRefreshRate() <= 60.5f;
+            m_player->SetMobileFrameRate(to120 ? 120 : 60);
+            m_frameRateNotificationId = m_player->m_liveUI->PushNotification(
+               to120 ? "120 FPS: smoother, uses more battery"s : "60 FPS: cooler, uses less battery"s, 2500, m_frameRateNotificationId);
+            RequestRebuild();
+         }));
+   }
+
    if (g_isMobile)
       AddItem(std::make_unique<InGameUIItem>("Quit"s, ""s, [this]() {
          m_player->m_ptable->QuitPlayer(Player::CS_CLOSE_CAPTURE_SCREENSHOT);

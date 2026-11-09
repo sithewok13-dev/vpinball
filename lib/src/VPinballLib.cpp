@@ -253,6 +253,11 @@ void VPinballLib::Init(VPinballEventCallback eventCallback, VPinballRumbleCallba
 
       lib->UpdateWebServer();
 
+      #ifdef __APPLE__
+         // The screen is asked for the remembered frame rate from the start (60 FPS by default)
+         SetIOSFrameRate(g_settingsService.GetAppSettings().GetPlayer_MobileFrameRate(), false);
+      #endif
+
       SendEvent(VPINBALL_EVENT_INIT_COMPLETE, nullptr);
    }, this, true);
 }

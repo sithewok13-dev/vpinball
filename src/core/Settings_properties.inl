@@ -126,6 +126,7 @@ PropEnum(Player, SyncMode, "Synchronization"s,
 PropFloat(Player, MaxFramerate, "Limit Framerate"s,
    "-1 will limit FPS to the display refresh rate\n0 will not limit the display refresh rate\nOther values will limit the FPS to it (energy saving/less heat, framerate stability)"s, -1.f,
    1000.f, -1.f);
+PropInt(Player, MobileFrameRate, "Frame Rate"s, "iPhone and iPad with a 120 Hz screen: 60 FPS is cooler and uses less battery, 120 FPS is smoother"s, 60, 120, 60);
 PropInt(Player, MaxPrerenderedFrames, "Max. Prerendered Frames"s, "Maximum number of 'frames in flight' (frames pushed to the GPU queue waiting for rendering).\nHigher values may lead to higher FPS, but at higher input latency.\nRecommended to be adjusted to the lowest value that allows a stable framerate.\n(Not supported in OpenGL version)"s, 1, 3, 1);
 
 // Graphics settings

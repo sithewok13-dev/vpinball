@@ -17,6 +17,7 @@ public:
 private:
    void BuildPage() override;
 
+   unsigned int m_frameRateNotificationId = 0;
 };
 
 }

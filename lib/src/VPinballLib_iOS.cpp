@@ -9,6 +9,7 @@
 
 static void (*s_iosStartupHandler)(void*) = nullptr;
 static void (*s_iosOpenURLHandler)(const char*) = nullptr;
+static void (*s_iosFrameRateHandler)(int, int) = nullptr;
 
 extern "C" void VPinball_SetIOSStartupHandler(void (*handler)(void* window))
 {
@@ -26,7 +27,18 @@ extern "C" void VPinball_CallIOSOpenURLHandler(const char* url)
       s_iosOpenURLHandler(url);
 }
 
+extern "C" void VPinball_SetIOSFrameRateHandler(void (*handler)(int fps, int feedback))
+{
+   s_iosFrameRateHandler = handler;
+}
+
 namespace VPinballLib {
+
+void SetIOSFrameRate(int fps, bool feedback)
+{
+   if (s_iosFrameRateHandler)
+      s_iosFrameRateHandler(fps, feedback ? 1 : 0);
+}
 
 bool InitIOS(void* pWindow)
 {

@@ -198,6 +198,9 @@ public:
    void SetVideoSyncMode(VideoSyncMode mode) { m_videoSyncMode = mode; }
    float GetTargetRefreshRate() const { return m_maxFramerate; }
    void SetTargetRefreshRate(float v) { m_maxFramerate = v < 0.f ? m_playfieldWnd->GetRefreshRate() : v == 0.f ? 10000.f : v < 24.f ? 24.f : v; }
+   // iPhone/iPad with a 120 Hz screen: 60 or 120 FPS, remembered (the screen's own rate when it is lower)
+   float GetScreenMaxRefreshRate() const;
+   void SetMobileFrameRate(int fps);
    bool m_curFrameSyncOnFPS = false;
    bool m_curFrameSyncOnVBlank = false;
    bool m_lastFrameSyncOnVBlank = false;
@@ -410,6 +413,10 @@ public:
    // all kinds of stats tracking, incl. FPS measurement
    int m_lastMaxChangeTime; // Used to update counters every seconds
    float m_fps;             // Average number of frames per second, updated once per second
+   uint64_t m_frameLogStart = 0; // Frame time log, every 5 s on iOS
+   unsigned int m_frameLogFrames = 0;
+   uint64_t m_frameLogLast = 0;
+   uint64_t m_frameLogWorst = 0;
    uint32_t m_script_max;
 
 #ifdef PLAYBACK
