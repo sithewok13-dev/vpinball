@@ -229,7 +229,7 @@ struct SettingsView: View {
                     })
                     .buttonStyle(.plain)
 
-                    Text(BuildInfo.version)
+                    Text(BuildInfo.stamp)
                 }
                 .font(.caption)
                 .foregroundStyle(Color.secondary)

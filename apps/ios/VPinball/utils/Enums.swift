@@ -61,6 +61,25 @@ enum BuildInfo {
     static var version: String {
         String(cString: VPinballGetVersionStringFull())
     }
+
+    /// "build 80 · Nov 9" from the run number and UTC date CI writes into Info.plist;
+    /// "build dev" for a local build, which has neither.
+    static var stamp: String {
+        let info = Bundle.main.infoDictionary
+        guard let number = info?["SWBuildNumber"] as? String, !number.isEmpty else {
+            return "build dev"
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd"
+        guard let day = info?["SWBuildDate"] as? String,
+              let date = formatter.date(from: day) else {
+            return "build \(number)"
+        }
+        formatter.dateFormat = "MMM d"
+        return "build \(number) \u{00B7} \(formatter.string(from: date))"
+    }
 }
 
 enum Link {

@@ -482,6 +482,8 @@ jobs:
     name: Build VPinballX_BGFX-ios-${{ matrix.config }}
     runs-on: macos-26
     needs: [ context, version ]
+    outputs:
+      build_date: ${{ steps.stamp.outputs.build_date }}
     strategy:
       fail-fast: false
       matrix:
@@ -531,11 +533,20 @@ jobs:
                 -DCMAKE_BUILD_TYPE=${{ matrix.config }} \
                 -B build/ios-arm64
           cmake --build build/ios-arm64 -- -j$(sysctl -n hw.ncpu)
+      # Build stamp: CFBundleVersion is the run number, and SWBuildNumber / SWBuildDate
+      # (UTC) are what the app shows ("build 15 · Nov 9") under Settings.
+      - name: Build stamp
+        id: stamp
+        run: |
+          BUILD_DATE=$(date -u +%Y-%m-%d)
+          echo "build_date=${BUILD_DATE}" >> $GITHUB_OUTPUT
+          /usr/libexec/PlistBuddy -c "Add :SWBuildNumber string ${{ github.run_number }}" apps/ios/VPinball/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :SWBuildDate string ${BUILD_DATE}" apps/ios/VPinball/Info.plist
       - name: Build app
         run: |
           sudo xcode-select -switch /Applications/Xcode_26.6.app
           MARKETING_VERSION="${{ needs.version.outputs.version_ios }}"
-          CURRENT_PROJECT_VERSION="${{ needs.version.outputs.version_full }}"
+          CURRENT_PROJECT_VERSION="${{ github.run_number }}"
           cd apps/ios
           perl -i -pe "s/MARKETING_VERSION = [0-9.]+/MARKETING_VERSION = $MARKETING_VERSION/g" "VPinball.xcodeproj/project.pbxproj"
           perl -i -pe "s/CURRENT_PROJECT_VERSION = [0-9.]+/CURRENT_PROJECT_VERSION = $CURRENT_PROJECT_VERSION/g" "VPinball.xcodeproj/project.pbxproj"
@@ -550,6 +561,41 @@ jobs:
           name: VPinballX_BGFX-${{ needs.version.outputs.tag }}-ios-${{ matrix.config }}
           path: tmp/*
           archive: false
+
+  # Pushes to the iOS build branch: the IPA to the public "ios-latest" prerelease
+  # (never marked Latest), under one fixed name so each build replaces the last.
+  release-ios:
+    name: Publish to "ios-latest" release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/claude/ios-port-discussion-5jm3ys'
+    runs-on: ubuntu-24.04
+    needs: [ version, build-ios ]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: VPinballX_BGFX-*-ios-Release*
+          path: out
+          merge-multiple: true
+          skip-decompress: true
+      - name: Name the IPA
+        run: |
+          find out -type f -exec ls -la {} +
+          [ "$(find out -type f | wc -l)" -eq 1 ]
+          mkdir ipa
+          mv "$(find out -type f)" ipa/VPinballX_BGFX-ios.ipa
+          unzip -l ipa/VPinballX_BGFX-ios.ipa | grep -q 'Payload/.*\.app/Info.plist'
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          tag_name: ios-latest
+          target_commitish: ${{ github.sha }}
+          name: iOS latest build
+          prerelease: true
+          make_latest: false
+          body: |
+            Build ${{ github.run_number }} · ${{ needs.build-ios.outputs.build_date }}
+            Test build, rebuilt on every push. Tables are not included.
+          files: ipa/VPinballX_BGFX-ios.ipa
 
   build-android:
     name: Build VPinballX_BGFX-android-${{ matrix.flavor }}-${{ matrix.config }}

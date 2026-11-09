@@ -37,7 +37,7 @@ struct SplashView: View {
                 VStack(spacing: 4) {
                     Text(BuildInfo.provenance)
 
-                    Text(BuildInfo.version)
+                    Text(BuildInfo.stamp)
                 }
                 .font(.caption)
                 .foregroundStyle(Color.secondary)
