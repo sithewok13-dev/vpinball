@@ -1,0 +1,68 @@
+{
+  "name": "Visual Pinball for iPhone (unofficial)",
+  "identifier": "io.github.sithewok13-dev.vpinball",
+  "subtitle": "Visual Pinball X, phone-first",
+  "description": "An unofficial build of Visual Pinball X, the free, open-source pinball simulator, with changes for playing on an iPhone held upright:\n- Tables fill the screen, seen head on like a real machine\n- Five looks for vivid play (Vivid, Punchy, Vivid Bright, Arcade, Daylight)\n- Thumb-friendly touch: each flipper has half the lower screen, one tap on START plays\n- Games start by themselves; the score display sits at the top, see-through\n- Autoplay, 60 or 120 FPS, easier importing of tables, ROMs and fixed scripts\n\nNo tables are included, apart from the app's example table. Tables come from the Visual Pinball community; tables of real machines also need their ROM, which isn't included.\n\nIt's a beta: expect bugs. Needs iOS 26.6 or newer. It uses the same app ID as the official App Store app, so the two may not install side by side.\n\nGuide and bug reports: https://github.com/sithewok13-dev/vpinball\n\nThanks to Randy Davis, the Visual Pinball team and jsm174, whose iPhone app this builds on. Not affiliated with or endorsed by the Visual Pinball team.",
+  "iconURL": "https://raw.githubusercontent.com/sithewok13-dev/vpinball/refs/heads/claude/ios-port-discussion-5jm3ys/apps/ios/VPinball/Assets.xcassets/AppIcon.appiconset/Icon-Light-1024x1024.png",
+  "website": "https://github.com/sithewok13-dev/vpinball",
+  "tintColor": "#C8102E",
+  "apps": [
+    {
+      "name": "Visual Pinball",
+      "bundleIdentifier": "org.vpinball.vpinball-bgfx",
+      "developerName": "sithewok13-dev (Visual Pinball by the Visual Pinball team)",
+      "subtitle": "Visual Pinball X tables on an upright iPhone, with touch controls",
+      "localizedDescription": "An unofficial build of Visual Pinball X, the free, open-source pinball simulator, with changes for playing on an iPhone held upright:\n- Tables fill the screen, seen head on like a real machine\n- Five looks for vivid play (Vivid, Punchy, Vivid Bright, Arcade, Daylight)\n- Thumb-friendly touch: each flipper has half the lower screen, one tap on START plays\n- Games start by themselves; the score display sits at the top, see-through\n- Autoplay, 60 or 120 FPS, easier importing of tables, ROMs and fixed scripts\n\nNo tables are included, apart from the app's example table. Tables come from the Visual Pinball community; tables of real machines also need their ROM, which isn't included.\n\nIt's a beta: expect bugs. Needs iOS 26.6 or newer. It uses the same app ID as the official App Store app, so the two may not install side by side.\n\nGuide and bug reports: https://github.com/sithewok13-dev/vpinball\n\nThanks to Randy Davis, the Visual Pinball team and jsm174, whose iPhone app this builds on. Not affiliated with or endorsed by the Visual Pinball team.",
+      "iconURL": "https://raw.githubusercontent.com/sithewok13-dev/vpinball/refs/heads/claude/ios-port-discussion-5jm3ys/apps/ios/VPinball/Assets.xcassets/AppIcon.appiconset/Icon-Light-1024x1024.png",
+      "tintColor": "#C8102E",
+      "category": "games",
+      "screenshots": [
+        {
+          "imageURL": "https://raw.githubusercontent.com/sithewok13-dev/vpinball/refs/heads/claude/ios-port-discussion-5jm3ys/docs/ios/screenshots/bumpers.jpg",
+          "width": 740,
+          "height": 1600
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/sithewok13-dev/vpinball/refs/heads/claude/ios-port-discussion-5jm3ys/docs/ios/screenshots/touch-areas.jpg",
+          "width": 740,
+          "height": 1600
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/sithewok13-dev/vpinball/refs/heads/claude/ios-port-discussion-5jm3ys/docs/ios/screenshots/flipper.jpg",
+          "width": 740,
+          "height": 1600
+        },
+        {
+          "imageURL": "https://raw.githubusercontent.com/sithewok13-dev/vpinball/refs/heads/claude/ios-port-discussion-5jm3ys/docs/ios/screenshots/daylight.jpg",
+          "width": 740,
+          "height": 1600
+        }
+      ],
+      "versions": [
+        {
+          "version": "100801.0.6518",
+          "buildVersion": "16",
+          "marketingVersion": "ios-latest (build 16)",
+          "date": "2026-11-09T17:28:09Z",
+          "localizedDescription": "Test build 16 (Nov 9, 2026), rebuilt on every push: phone view, looks, touch changes, autoplay, 60/120 FPS and easier importing.\n\nNotes: https://github.com/sithewok13-dev/vpinball/releases/tag/ios-latest",
+          "downloadURL": "https://github.com/sithewok13-dev/vpinball/releases/download/ios-latest/VPinballX_BGFX-ios.ipa",
+          "size": 67214152,
+          "sha256": "01ce36589bf28730b8031e3341cdd84e4d8c7524fdf1ce34fe855a5640c5be44",
+          "minOSVersion": "26.6"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSBluetoothAlwaysUsageDescription": "Visual Pinball would like to use Bluetooth controllers for input."
+        }
+      },
+      "version": "100801.0.6518",
+      "versionDate": "2026-11-09T17:28:09Z",
+      "versionDescription": "Test build 16 (Nov 9, 2026), rebuilt on every push: phone view, looks, touch changes, autoplay, 60/120 FPS and easier importing.\n\nNotes: https://github.com/sithewok13-dev/vpinball/releases/tag/ios-latest",
+      "downloadURL": "https://github.com/sithewok13-dev/vpinball/releases/download/ios-latest/VPinballX_BGFX-ios.ipa",
+      "size": 67214152
+    }
+  ],
+  "news": []
+}

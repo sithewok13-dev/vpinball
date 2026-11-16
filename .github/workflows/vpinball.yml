@@ -1,3 +1,16 @@
+# iPhone build (this fork), on the iOS build branch claude/ios-port-discussion-5jm3ys:
+#   - a push to that branch: the IPA to the public "ios-latest" prerelease, as before.
+#     Pushes to other branches build but publish nothing.
+#   - a manual run of that branch with "release" set to a tag such as ios-v0.1
+#     (gh workflow run vpinball.yml --ref claude/ios-port-discussion-5jm3ys -f release=ios-v0.1):
+#     a release for that tag, created at the commit being built, with
+#     docs/ios/RELEASE_NOTES.md from that commit as its text and only the IPA in
+#     RELEASE_IPAS attached, marked as the latest release. A version with a '-' in it
+#     (ios-v0.2-beta1) is a prerelease instead and isn't marked latest. The run stops
+#     before building if the notes have no "### What's in <tag>" line, or if the tag
+#     is already on another commit. Running it again for the same tag on the same
+#     commit updates that release. Afterwards it adds the release to the AltStore /
+#     SideStore source (apps/ios/altsource.json) on the build branch.
 name: vpinball
 on:
   push:
@@ -8,13 +21,33 @@ on:
         description: 'PR number to build (leave empty to build the selected branch)'
         required: false
         type: string
+      release:
+        description: >-
+          iOS build branch only: publish the iPhone build as a release with this tag
+          (for example ios-v0.1), created at the commit being built. Leave empty for
+          an ordinary build.
+        required: false
+        default: ''
+        type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.pr_number }}
+  # A release run has a group of its own (a push to the branch doesn't wait for it
+  # or replace it) and is never cancelled halfway
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.pr_number }}${{ github.event.inputs.release != '' && format('-release-{0}', github.event.inputs.release) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event.inputs.pr_number != '' }}
 
 env:
   VERSION_START_SHA: ea558e7417f6f06fe567d34f0e33792a141b8e64
+  # iPhone releases (see the top of this file). The tag a manual run was asked to
+  # release; empty for pushes and ordinary runs.
+  RELEASE_TAG: ${{ github.event.inputs.release }}
+  # The branch that builds and publishes the iPhone app
+  IOS_BRANCH: claude/ios-port-discussion-5jm3ys
+  # The .ipa files a release gets (space-separated), the release notes, and the
+  # release title (the tag's version is added after it: ios-v0.1 -> "... v0.1")
+  RELEASE_IPAS: VPinballX_BGFX-ios.ipa
+  RELEASE_NOTES: docs/ios/RELEASE_NOTES.md
+  RELEASE_TITLE: Visual Pinball for iPhone
 
 defaults:
   run:
@@ -39,6 +72,45 @@ jobs:
           else
             echo "is_pr=false" >> $GITHUB_OUTPUT
             echo "checkout_ref=" >> $GITHUB_OUTPUT
+          fi
+
+      # iPhone release runs: before anything builds, the tag must be usable and the
+      # notes written for it
+      - name: Get release notes
+        if: env.RELEASE_TAG != ''
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            docs/ios/RELEASE_NOTES.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check release tag and notes
+        if: env.RELEASE_TAG != ''
+        run: |
+          set -e
+          if [ "$GITHUB_REF" != "refs/heads/$IOS_BRANCH" ]; then
+            echo "::error::Releases are made from the iOS build branch, $IOS_BRANCH (this run is on $GITHUB_REF)."
+            exit 1
+          fi
+          case "$RELEASE_TAG" in
+            ios-v*) ;;
+            *) echo "::error::Release tag \"$RELEASE_TAG\" should look like ios-v0.1 (ios-v<version>)."; exit 1 ;;
+          esac
+          if ! git check-ref-format "refs/tags/$RELEASE_TAG"; then
+            echo "::error::\"$RELEASE_TAG\" can't be a git tag name."
+            exit 1
+          fi
+          # A tag already there must be on this commit, or the release's .ipa and
+          # its tag's source would differ (publishing doesn't move a tag)
+          REFS=$(git ls-remote origin "refs/tags/$RELEASE_TAG" "refs/tags/$RELEASE_TAG^{}")
+          TAGGED=$(echo "$REFS" | tail -n 1 | cut -f 1)
+          if [ -n "$TAGGED" ] && [ "$TAGGED" != "$GITHUB_SHA" ]; then
+            echo "::error::Tag $RELEASE_TAG is already on commit $TAGGED, not on $GITHUB_SHA (the commit this run builds). Pick a new tag."
+            exit 1
+          fi
+          if ! grep -qxF "### What's in ${RELEASE_TAG}" "$RELEASE_NOTES"; then
+            echo "::error file=$RELEASE_NOTES::No \"### What's in ${RELEASE_TAG}\" heading line. Update the release notes for ${RELEASE_TAG}, commit and push them, then run this again."
+            exit 1
           fi
 
   version:
@@ -564,14 +636,27 @@ jobs:
 
   # Pushes to the iOS build branch: the IPA to the public "ios-latest" prerelease
   # (never marked Latest), under one fixed name so each build replaces the last.
+  # A manual run of that branch with "release" set: a numbered release instead
+  # (see the top of this file); ios-latest is left alone.
   release-ios:
-    name: Publish to "ios-latest" release
-    if: github.event_name == 'push' && github.ref == 'refs/heads/claude/ios-port-discussion-5jm3ys'
+    name: ${{ github.event.inputs.release != '' && format('Publish release {0}', github.event.inputs.release) || 'Publish to "ios-latest" release' }}
+    if: github.ref == 'refs/heads/claude/ios-port-discussion-5jm3ys' && (github.event_name == 'push' || github.event.inputs.release != '')
     runs-on: ubuntu-24.04
     needs: [ version, build-ios ]
     permissions:
       contents: write
     steps:
+      # Release runs only: the notes and the source script from the run's commit.
+      # Kept first, as checkout empties the folder it checks out into.
+      - name: Get release notes
+        if: env.RELEASE_TAG != ''
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            docs/ios/RELEASE_NOTES.md
+            apps/ios/update_altsource.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           pattern: VPinballX_BGFX-*-ios-Release*
@@ -584,8 +669,18 @@ jobs:
           [ "$(find out -type f | wc -l)" -eq 1 ]
           mkdir ipa
           mv "$(find out -type f)" ipa/VPinballX_BGFX-ios.ipa
-          unzip -l ipa/VPinballX_BGFX-ios.ipa | grep -q 'Payload/.*\.app/Info.plist'
+          unzip -l ipa/VPinballX_BGFX-ios.ipa | grep -q 'Payload/.*\.app/Info\.plist'
+      # No game or table data in a published IPA: only Visual Pinball's own
+      # built-in tables (assets/*.vpz), no ROMs, no other tables
+      - name: Check the IPA has no tables or ROMs
+        run: |
+          set -e
+          if unzip -Z1 ipa/VPinballX_BGFX-ios.ipa | grep -i -E '\.(vpx|vpxz|directb2s)$|/roms/|\.vpz/?$' | grep -v -E '/assets/(blankTable|exampleTable|lightSeqTable|strippedTable)\.vpz/?$'; then
+            echo "::error::The IPA contains tables or ROMs (listed above). Nothing was published."
+            exit 1
+          fi
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        if: env.RELEASE_TAG == ''
         with:
           tag_name: ios-latest
           target_commitish: ${{ github.sha }}
@@ -596,6 +691,100 @@ jobs:
             Build ${{ github.run_number }} · ${{ needs.build-ios.outputs.build_date }}
             Test build, rebuilt on every push. Tables are not included.
           files: ipa/VPinballX_BGFX-ios.ipa
+
+      # Release runs: only the IPA in RELEASE_IPAS, the title, and whether it's a
+      # prerelease (a '-' in the version, after the "ios-")
+      - name: Prepare release
+        id: rel
+        if: env.RELEASE_TAG != ''
+        run: |
+          set -e
+          if ! grep -qxF "### What's in ${RELEASE_TAG}" "$RELEASE_NOTES"; then
+            echo "::error file=$RELEASE_NOTES::No \"### What's in ${RELEASE_TAG}\" heading line."
+            exit 1
+          fi
+          mkdir release
+          for ipa in $RELEASE_IPAS; do
+            if [ ! -f "ipa/$ipa" ]; then
+              echo "::error::$ipa (in RELEASE_IPAS) wasn't built."
+              exit 1
+            fi
+            cp "ipa/$ipa" release/
+          done
+          ls -la release
+          VERSION=${RELEASE_TAG#ios-}
+          case "$VERSION" in
+            *-*) PRERELEASE=true; LATEST=false ;;
+            *) PRERELEASE=false; LATEST=true ;;
+          esac
+          echo "Release \"$RELEASE_TITLE $VERSION\", prerelease $PRERELEASE, latest $LATEST"
+          { echo "Build ${{ github.run_number }} · ${{ needs.build-ios.outputs.build_date }}"; echo; cat "$RELEASE_NOTES"; } > release-notes.md
+          {
+            echo "name=$RELEASE_TITLE $VERSION"
+            echo "prerelease=$PRERELEASE"
+            echo "latest=$LATEST"
+          } >> "$GITHUB_OUTPUT"
+      - name: Publish release for the tag
+        if: env.RELEASE_TAG != ''
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          # Creates the tag at the commit this run built (left out, GitHub would
+          # put a new tag on the default branch, master)
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ steps.rel.outputs.name }}
+          body_path: release-notes.md
+          prerelease: ${{ steps.rel.outputs.prerelease }}
+          make_latest: ${{ steps.rel.outputs.latest }}
+          files: release/*.ipa
+          fail_on_unmatched_files: true
+
+      # Release runs: the AltStore / SideStore source (apps/ios/altsource.json on
+      # the build branch) gets the release just published: version, build, size,
+      # SHA-256, date, download link and a summary of the notes
+      # (apps/ios/update_altsource.py). An entry that pointed at the ios-latest
+      # test build is dropped. The commit is made with GITHUB_TOKEN, which starts
+      # no workflow run (and is marked [skip ci]), so it doesn't rebuild
+      # ios-latest. continue-on-error: if anything here fails, the release
+      # (already out) still counts as a success.
+      - name: Add the release to the AltStore / SideStore source
+        if: env.RELEASE_TAG != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          trap 'echo "::warning::The AltStore / SideStore source was not updated for ${RELEASE_TAG}. The release itself is published; add it to apps/ios/altsource.json by hand (python3 apps/ios/update_altsource.py)."' ERR
+          SRC="$RUNNER_TEMP/altsource"
+          rm -rf "$SRC"
+          git clone --quiet --depth 1 --branch "$IOS_BRANCH" \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$SRC"
+          git -C "$SRC" config user.name "github-actions[bot]"
+          git -C "$SRC" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          IPAS=()
+          for ipa in $RELEASE_IPAS; do IPAS+=(--ipa "release/$ipa"); done
+          for attempt in 1 2 3; do
+            # The script and the notes come from the commit just built; the
+            # source file from the newest build branch
+            python3 -I apps/ios/update_altsource.py --source "$SRC/apps/ios/altsource.json" \
+              --tag "$RELEASE_TAG" --notes "$RELEASE_NOTES" "${IPAS[@]}"
+            if git -C "$SRC" diff --quiet; then
+              echo "The source already has ${RELEASE_TAG}"
+              break
+            fi
+            git -C "$SRC" commit --quiet -am "iOS: add ${RELEASE_TAG} to the AltStore / SideStore source [skip ci]"
+            if git -C "$SRC" push --quiet origin "HEAD:${IOS_BRANCH}"; then
+              echo "Added ${RELEASE_TAG} to the source on ${IOS_BRANCH}"
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              false # gives up (the warning above)
+            fi
+            # Someone pushed in between: start again from the new branch head
+            git -C "$SRC" fetch --quiet --depth 1 origin "$IOS_BRANCH"
+            git -C "$SRC" reset --quiet --hard FETCH_HEAD
+          done
+          rm -rf "$SRC"
 
   build-android:
     name: Build VPinballX_BGFX-android-${{ matrix.flavor }}-${{ matrix.config }}
