@@ -875,8 +875,10 @@ void InputManager::PushTouchEvent(uint64_t fingerId, float relativeX, float rela
    if (m_player->IsVR())
       return;
 
-   // A finger lifting (or cancelled by the system) lets go of what it pressed, wherever it is by then
-   if (phase == TouchPhase::Up || phase == TouchPhase::Cancel)
+   // A finger lifting (or cancelled by the system) lets go of what it pressed, wherever it is by then.
+   // A finger going down lets go of anything still recorded for its id first (a lift that was never
+   // delivered, during the first frames), so a stale hold can't keep a region pressed.
+   if (phase == TouchPhase::Up || phase == TouchPhase::Cancel || phase == TouchPhase::Down)
       ReleaseTouchFinger(fingerId);
 
    // A touch ends autoplay: the player takes over
