@@ -623,6 +623,7 @@ bool LiveUI::OnTouch(uint64_t finger, float x, float y, int phase)
 {
    constexpr int Down = static_cast<int>(InputManager::TouchPhase::Down);
    constexpr int Up = static_cast<int>(InputManager::TouchPhase::Up);
+   constexpr int Cancel = static_cast<int>(InputManager::TouchPhase::Cancel); // ends as Up does
    const float width = (float)m_player->m_playfieldWnd->GetWidth();
    const float height = (float)m_player->m_playfieldWnd->GetHeight();
    auto distance = [width, height](const ImVec2& a, const ImVec2& b) { return sqrtf(sqrf((a.x - b.x) * width) + sqrf((a.y - b.y) * height)); };
@@ -644,7 +645,7 @@ bool LiveUI::OnTouch(uint64_t finger, float x, float y, int phase)
       if (finger != m_holdFinger)
          return false;
       // Moving away or lifting before the half second: nothing (a tap on the display does nothing)
-      if (phase == Up || distance(pos, m_holdPos) > 12.f * GetDPI())
+      if (phase == Up || phase == Cancel || distance(pos, m_holdPos) > 12.f * GetDPI())
          m_scoreViewEdit = ScoreViewEdit::None;
       return true;
 
@@ -675,7 +676,7 @@ bool LiveUI::OnTouch(uint64_t finger, float x, float y, int phase)
             return true;
          }
       }
-      else if (phase == Up)
+      else if (phase == Up || phase == Cancel)
       {
          if (finger == m_sliderFinger)
             m_sliderFinger = NoFinger;

@@ -856,8 +856,10 @@ void InputManager::PushTouchEvent(uint64_t fingerId, float relativeX, float rela
    if (m_player->IsVR())
       return;
 
-   // The score display takes the touches starting on it (held to be moved, resized and faded), and all of
-   // them while it's being edited; the touch regions only follow fingers going down and up
+   // A finger lifting (or cancelled by the system) lets go of what it pressed, wherever it is by then
+   if (phase == TouchPhase::Up || phase == TouchPhase::Cancel)
+      ReleaseTouchFinger(fingerId);
+
    // A touch ends autoplay: the player takes over
    if (m_autoplay)
    {
@@ -866,40 +868,69 @@ void InputManager::PushTouchEvent(uint64_t fingerId, float relativeX, float rela
       return;
    }
 
+   // The score display takes the touches starting on it (held to be moved, resized and faded), and all of
+   // them while it's being edited; the touch regions only follow fingers going down (and up, above)
    if (m_player->m_liveUI && m_player->m_liveUI->OnTouch(fingerId, relativeX, relativeY, static_cast<int>(phase)))
       return;
-   if (phase == TouchPhase::Motion)
+   if (phase != TouchPhase::Down)
       return;
-   const bool isPressed = phase == TouchPhase::Down;
 
    POINT point;
    point.x = (int)((float)m_player->m_playfieldWnd->GetWidth() * relativeX);
    point.y = (int)((float)m_player->m_playfieldWnd->GetHeight() * relativeY);
-   for (const auto& region : m_touchRegionMap)
+   const bool rotated = fmodf(m_player->m_ptable->GetViewSetup().mViewportRotation, 360.0f) != 0.f;
+   for (size_t index = 0; index < m_touchRegionMap.size(); index++)
    {
+      const TouchRegionDef& region = m_touchRegionMap[index];
+      if (!Intersect(region.region, m_player->m_playfieldWnd->GetWidth(), m_player->m_playfieldWnd->GetHeight(), point, rotated))
+         continue;
       if (region.actionId == GetStartActionId())
       {
          // Coin now, Start a moment later (UpdateTouchStart), released once the finger lifts
-         if (m_touchStartFingerDown == isPressed
-            || !Intersect(region.region, m_player->m_playfieldWnd->GetWidth(), m_player->m_playfieldWnd->GetHeight(), point,
-               fmodf(m_player->m_ptable->GetViewSetup().mViewportRotation, 360.0f) != 0.f))
+         if (m_touchStartFingerDown)
             continue;
-         m_touchStartFingerDown = isPressed;
-         m_inputActions[GetAddCreditActionId(0)]->SetDirectState(m_touchCoinSlot, isPressed);
-         if (isPressed && m_touchStartState == TouchStartState::Idle)
+         m_touchStartFingerDown = true;
+         m_touchStartFinger = fingerId;
+         m_inputActions[GetAddCreditActionId(0)]->SetDirectState(m_touchCoinSlot, true);
+         if (m_touchStartState == TouchStartState::Idle)
          {
             m_touchStartState = TouchStartState::Waiting;
             m_touchStartAt = msec() + 250;
          }
          continue;
       }
-      if (const bool wasPressed = m_inputActions[region.actionId]->GetDirectState(region.directStateSlot); wasPressed == isPressed)
-         continue;
-      if (!Intersect(region.region, m_player->m_playfieldWnd->GetWidth(), m_player->m_playfieldWnd->GetHeight(), point,
-             fmodf(m_player->m_ptable->GetViewSetup().mViewportRotation, 360.0f) != 0.f))
-         continue;
-      m_inputActions[region.actionId]->SetDirectState(region.directStateSlot, isPressed);
+      m_touchHolds.emplace_back(fingerId, index);
+      m_inputActions[region.actionId]->SetDirectState(region.directStateSlot, true);
    }
+}
+
+bool InputManager::IsTouchRegionHeld(size_t index) const
+{
+   for (const auto& [finger, held] : m_touchHolds)
+      if (held == index)
+         return true;
+   return false;
+}
+
+void InputManager::ReleaseTouchFinger(uint64_t fingerId)
+{
+   if (m_touchStartFingerDown && fingerId == m_touchStartFinger)
+   {
+      m_touchStartFingerDown = false;
+      m_inputActions[GetAddCreditActionId(0)]->SetDirectState(m_touchCoinSlot, false);
+   }
+   vector<size_t> released;
+   for (auto it = m_touchHolds.begin(); it != m_touchHolds.end();)
+      if (it->first == fingerId)
+      {
+         released.push_back(it->second);
+         it = m_touchHolds.erase(it);
+      }
+      else
+         ++it;
+   for (const size_t index : released)
+      if (!IsTouchRegionHeld(index))
+         m_inputActions[m_touchRegionMap[index].actionId]->SetDirectState(m_touchRegionMap[index].directStateSlot, false);
 }
 
 #pragma endregion

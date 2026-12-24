@@ -111,7 +111,7 @@ public:
    // Input events are discarded during the first game frames, except while this is set (to detect all buttons held at startup)
    void SetAcceptStartupEvents(bool accept) { m_acceptStartupEvents = accept; }
    void PushAxisEvent(uint16_t deviceId, uint16_t axisId, uint64_t timestampNs, float position);
-   enum class TouchPhase { Down, Up, Motion };
+   enum class TouchPhase { Down, Up, Motion, Cancel }; // Cancel: the system took the touch, it ends as if lifted
    // A finger on the playfield window, at a position relative to its size
    void PushTouchEvent(uint64_t fingerId, float relativeX, float relativeY, uint64_t timestampNs, TouchPhase phase);
 
@@ -311,6 +311,12 @@ private:
    enum class TouchStartState { Idle, Waiting, Pressed };
    TouchStartState m_touchStartState = TouchStartState::Idle;
    bool m_touchStartFingerDown = false;
+   uint64_t m_touchStartFinger = 0;
+   // The touch regions each finger pressed (finger, index in m_touchRegionMap): held until that finger lifts or
+   // the system cancels it, wherever it has slid to by then, and let go only once no other finger holds them
+   vector<std::pair<uint64_t, size_t>> m_touchHolds;
+   void ReleaseTouchFinger(uint64_t fingerId);
+   bool IsTouchRegionHeld(size_t index) const;
    uint32_t m_touchStartAt = 0;
    int m_touchCoinSlot = -1;
 
