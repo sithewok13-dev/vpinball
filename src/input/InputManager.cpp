@@ -675,6 +675,7 @@ void InputManager::SetAutoplay(bool enable)
    m_autoplayStillSince[0] = m_autoplayStillSince[1] = 0;
    m_autoplayStartStep = 0;
    m_autoplayLastMotion = msec();
+   m_autoplayHeldInPlay = false;
    if (m_player && m_player->m_liveUI)
       m_player->m_liveUI->PushNotification(enable ? "Autoplay: touch the screen to take over"s : "Autoplay off"s, 2500);
 }
@@ -687,18 +688,11 @@ void InputManager::UpdateAutoplay()
    const PinTable* const table = m_player->m_ptable;
    const float tableCenterX = (table->m_left + table->m_right) * 0.5f;
 
-   // What moves
-   bool moving = false;
-   for (const Ball* ball : m_player->m_vball)
-      if (ball->GetVelocity().LengthSquared() > 0.25f)
-         moving = true;
-   if (moving)
-      m_autoplayLastMotion = now;
-
    // Flippers: flip when a ball comes down onto a flipper's rest position, its bat from pivot to tip, within
    // reach above it (the faster the ball, the earlier), or rests on it for a while (cradled)
    bool want[2] = { false, false };
    bool still[2] = { false, false };
+   float drainY = -FLT_MAX; // the lowest flipper's lowest point: balls below it have drained (or wait in the trough)
    for (const IEditable* part : table->GetParts())
    {
       if (part->GetItemType() != eItemFlipper)
@@ -708,6 +702,7 @@ void InputManager::UpdateAutoplay()
       const float angle = ANGTORAD(flipper->m_d.m_StartAngle);
       const Vertex2D pivot = flipper->m_d.m_Center;
       const Vertex2D tip(pivot.x + flipper->m_d.m_FlipperRadiusMax * sinf(angle), pivot.y - flipper->m_d.m_FlipperRadiusMax * cosf(angle));
+      drainY = max(drainY, max(pivot.y + flipper->m_d.m_BaseRadius, tip.y + flipper->m_d.m_EndRadius));
       const Vertex2D bat = tip - pivot;
       const float batLength2 = bat.LengthSquared();
       if (batLength2 <= 1.f)
@@ -753,6 +748,40 @@ void InputManager::UpdateAutoplay()
       AutoplayPress(side == 0 ? GetStagedLeftFlipperActionId() : GetStagedRightFlipperActionId(), side == 0 ? m_autoplayLeftStagedSlot : m_autoplayRightStagedSlot, held);
    }
 
+   // A ball in front of a plunger (in the plunger lane)
+   auto atPlunger = [table](const Ball* ball)
+   {
+      const vec3& pos = ball->GetPosition();
+      const float r = ball->GetRadius();
+      for (const IEditable* part : table->GetParts())
+      {
+         if (part->GetItemType() != eItemPlunger)
+            continue;
+         const Plunger* const plunger = static_cast<const Plunger*>(part);
+         if (fabsf(pos.x - plunger->m_d.m_v.x) < plunger->m_d.m_width + r && pos.y > plunger->m_d.m_v.y - plunger->m_d.m_stroke - 3.f * r && pos.y < plunger->m_d.m_v.y + r)
+            return true;
+      }
+      return false;
+   };
+
+   // What moves, and whether the balls that moved last came to rest in play: on the table above the drain
+   // (a saucer, a lock, a VUK, a ramp's end) or in the plunger lane, rather than drained (below the flippers,
+   // in the trough, off the table or gone): a ball held still in play means a game is running
+   bool moving = false, movedInPlay = false;
+   for (const Ball* ball : m_player->m_vball)
+      if (ball->GetVelocity().LengthSquared() > 0.25f)
+      {
+         moving = true;
+         const vec3& pos = ball->GetPosition();
+         if ((drainY > -FLT_MAX && pos.x >= table->m_left && pos.x <= table->m_right && pos.y >= table->m_top && pos.y < drainY) || atPlunger(ball))
+            movedInPlay = true;
+      }
+   if (moving)
+   {
+      m_autoplayLastMotion = now;
+      m_autoplayHeldInPlay = movedInPlay;
+   }
+
    // Plunger: a ball resting in front of it is launched (pulled back, then let go)
    if (m_autoplayLaunchUntil != 0)
    {
@@ -765,33 +794,22 @@ void InputManager::UpdateAutoplay()
    }
    else if (now >= m_autoplayLaunchReadyAt)
    {
-      for (const IEditable* part : table->GetParts())
-      {
-         if (part->GetItemType() != eItemPlunger)
-            continue;
-         const Plunger* const plunger = static_cast<const Plunger*>(part);
-         for (const Ball* ball : m_player->m_vball)
+      for (const Ball* ball : m_player->m_vball)
+         if (ball->GetVelocity().LengthSquared() < 0.25f && atPlunger(ball))
          {
-            const vec3& pos = ball->GetPosition();
-            const float r = ball->GetRadius();
-            if (ball->GetVelocity().LengthSquared() < 0.25f && fabsf(pos.x - plunger->m_d.m_v.x) < plunger->m_d.m_width + r
-               && pos.y > plunger->m_d.m_v.y - plunger->m_d.m_stroke - 3.f * r && pos.y < plunger->m_d.m_v.y + r)
-            {
-               AutoplayPress(GetLaunchBallActionId(), m_autoplayLaunchSlot, true);
-               m_autoplayLaunchUntil = now + 900;
-               break;
-            }
-         }
-         if (m_autoplayLaunchUntil != 0)
+            AutoplayPress(GetLaunchBallActionId(), m_autoplayLaunchSlot, true);
+            m_autoplayLaunchUntil = now + 900;
             break;
-      }
+         }
    }
 
-   // A new game once nothing has moved for a while (game over, or before the first): a coin, then Start
+   // A new game once nothing has moved for a while (game over, or before the first): a coin, then Start.
+   // Not while a game runs with its ball held still in play (Start would add a player there), unless nothing
+   // has moved for a whole minute (a table keeping a ball in a lock between games)
    switch (m_autoplayStartStep)
    {
    case 0:
-      if (m_autoplayLaunchUntil == 0 && now - m_autoplayLastMotion > 10000)
+      if (m_autoplayLaunchUntil == 0 && now - m_autoplayLastMotion > (m_autoplayHeldInPlay ? 60000u : 10000u))
       {
          AutoplayPress(GetAddCreditActionId(0), m_autoplayCoinSlot, true);
          m_autoplayStartStep = 1;

@@ -305,6 +305,7 @@ private:
    uint32_t m_autoplayFlipReadyAt[2] = {}; // and not flipped again before then
    uint32_t m_autoplayLaunchUntil = 0, m_autoplayLaunchReadyAt = 0;
    uint32_t m_autoplayLastMotion = 0; // when a ball last moved
+   bool m_autoplayHeldInPlay = false; // and the balls moving then were in play (not drained): a game is on
    uint32_t m_autoplayStillSince[2] = {}; // a ball resting on a flipper since then (0: none)
    int m_autoplayStartStep = 0; // 0: idle, 1: coin in, 2: start pressed
    uint32_t m_autoplayStartAt = 0;
