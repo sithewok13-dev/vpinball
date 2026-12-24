@@ -434,6 +434,7 @@ void InputManager::ProcessInput()
 
    UpdateRumble();
    UpdateTouchStart();
+   UpdateTouchTap();
    UpdateAutoplay();
 
    // Handle automatic start
@@ -870,8 +871,12 @@ void InputManager::PushTouchEvent(uint64_t fingerId, float relativeX, float rela
 
    // The score display takes the touches starting on it (held to be moved, resized and faded), and all of
    // them while it's being edited; the touch regions only follow fingers going down (and up, above)
-   if (m_player->m_liveUI && m_player->m_liveUI->OnTouch(fingerId, relativeX, relativeY, static_cast<int>(phase)))
+   if (ImVec2 tapAt(-1.f, -1.f); m_player->m_liveUI && m_player->m_liveUI->OnTouch(fingerId, relativeX, relativeY, static_cast<int>(phase), tapAt))
+   {
+      if (tapAt.x >= 0.f)
+         TapTouchStrip(tapAt.x, tapAt.y);
       return;
+   }
    if (phase != TouchPhase::Down)
       return;
 
@@ -906,10 +911,43 @@ void InputManager::PushTouchEvent(uint64_t fingerId, float relativeX, float rela
 
 bool InputManager::IsTouchRegionHeld(size_t index) const
 {
+   if (m_touchTapIndex == static_cast<int>(index))
+      return true;
    for (const auto& [finger, held] : m_touchHolds)
       if (held == index)
          return true;
    return false;
+}
+
+void InputManager::TapTouchStrip(float relativeX, float relativeY)
+{
+   POINT point;
+   point.x = (int)((float)m_player->m_playfieldWnd->GetWidth() * relativeX);
+   point.y = (int)((float)m_player->m_playfieldWnd->GetHeight() * relativeY);
+   const bool rotated = fmodf(m_player->m_ptable->GetViewSetup().mViewportRotation, 360.0f) != 0.f;
+   for (size_t index = 0; index < m_touchRegionMap.size(); index++)
+   {
+      const TouchRegionDef& region = m_touchRegionMap[index];
+      if ((region.actionId != GetAddCreditActionId(0) && region.actionId != GetOpenInGameUIActionId())
+         || !Intersect(region.region, m_player->m_playfieldWnd->GetWidth(), m_player->m_playfieldWnd->GetHeight(), point, rotated))
+         continue;
+      m_touchTapUntil = 0;
+      UpdateTouchTap(); // a tap still held is let go first
+      m_touchTapIndex = static_cast<int>(index);
+      m_touchTapUntil = msec() + 100; // held this long, as a finger would
+      m_inputActions[region.actionId]->SetDirectState(region.directStateSlot, true);
+      return;
+   }
+}
+
+void InputManager::UpdateTouchTap()
+{
+   if (m_touchTapIndex == -1 || msec() < m_touchTapUntil)
+      return;
+   const size_t index = static_cast<size_t>(m_touchTapIndex);
+   m_touchTapIndex = -1;
+   if (!IsTouchRegionHeld(index))
+      m_inputActions[m_touchRegionMap[index].actionId]->SetDirectState(m_touchRegionMap[index].directStateSlot, false);
 }
 
 void InputManager::ReleaseTouchFinger(uint64_t fingerId)

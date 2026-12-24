@@ -619,7 +619,7 @@ static bool IsInside(const vec4& area, float x, float y, float margin = 0.f)
    return x >= area.x - margin && x <= area.x + area.z + margin && y >= area.y - margin && y <= area.y + area.w + margin;
 }
 
-bool LiveUI::OnTouch(uint64_t finger, float x, float y, int phase)
+bool LiveUI::OnTouch(uint64_t finger, float x, float y, int phase, ImVec2& tapAt)
 {
    constexpr int Down = static_cast<int>(InputManager::TouchPhase::Down);
    constexpr int Up = static_cast<int>(InputManager::TouchPhase::Up);
@@ -644,9 +644,14 @@ bool LiveUI::OnTouch(uint64_t finger, float x, float y, int phase)
    case ScoreViewEdit::Holding:
       if (finger != m_holdFinger)
          return false;
-      // Moving away or lifting before the half second: nothing (a tap on the display does nothing)
+      // Moving away or lifting before the half second: no edit; a tap is for the touch region under it (the
+      // display at the top covers most of the COIN / MENU strip)
       if (phase == Up || phase == Cancel || distance(pos, m_holdPos) > 12.f * GetDPI())
+      {
+         if (phase == Up && distance(pos, m_holdPos) <= 12.f * GetDPI() && msec() - m_holdStart < 500)
+            tapAt = m_holdPos;
          m_scoreViewEdit = ScoreViewEdit::None;
+      }
       return true;
 
    case ScoreViewEdit::Editing:

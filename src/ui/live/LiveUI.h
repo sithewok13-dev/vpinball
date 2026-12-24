@@ -51,8 +51,10 @@ public:
 
    // A finger on the playfield (phase: InputManager::TouchPhase), true when the embedded score display takes
    // it: held for half a second, the display goes into edit mode (game paused), to be dragged, pinched and
-   // faded, a tap outside of it ending the edit
-   bool OnTouch(uint64_t finger, float x, float y, int phase);
+   // faded, a tap outside of it ending the edit. A tap on the display (lifted before the half second, not
+   // moved) is for the touch region under it (COIN and MENU, at the top): tapAt is then set to where the
+   // finger went down, else it's left as it was
+   bool OnTouch(uint64_t finger, float x, float y, int phase, ImVec2& tapAt);
 
    unsigned int PushNotification(const string &message, const int lengthMs, const unsigned int reuseId = 0) { return m_notificationOverlay.PushNotification(message, lengthMs, reuseId); }
 

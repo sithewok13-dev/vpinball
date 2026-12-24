@@ -317,6 +317,11 @@ private:
    vector<std::pair<uint64_t, size_t>> m_touchHolds;
    void ReleaseTouchFinger(uint64_t fingerId);
    bool IsTouchRegionHeld(size_t index) const;
+   // A tap on the score display where it covers COIN or MENU presses that region for a moment
+   void TapTouchStrip(float relativeX, float relativeY);
+   void UpdateTouchTap();
+   int m_touchTapIndex = -1; // the region pressed by such a tap, till m_touchTapUntil
+   uint32_t m_touchTapUntil = 0;
    uint32_t m_touchStartAt = 0;
    int m_touchCoinSlot = -1;
 
