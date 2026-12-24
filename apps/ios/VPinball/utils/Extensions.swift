@@ -65,7 +65,49 @@ extension View {
                                 contentMode: contentMode))
     }
 
+    @ViewBuilder
     func glassPanel(cornerRadius: CGFloat) -> some View {
-        glassEffect(.regular, in: .rect(cornerRadius: cornerRadius, style: .continuous))
+        if #available(iOS 26, *) {
+            glassEffect(.regular, in: .rect(cornerRadius: cornerRadius, style: .continuous))
+        } else {
+            background(.regularMaterial, in: .rect(cornerRadius: cornerRadius, style: .continuous))
+        }
+    }
+
+    /// Liquid Glass button style on iOS 26, bordered before it.
+    @ViewBuilder
+    func glassButtonStyle() -> some View {
+        if #available(iOS 26, *) {
+            buttonStyle(.glass)
+        } else {
+            buttonStyle(.bordered)
+        }
+    }
+
+    /// Hard bottom scroll edge, hidden, on iOS 26 (no scroll edge effects before it).
+    @ViewBuilder
+    func hiddenBottomScrollEdge() -> some View {
+        if #available(iOS 26, *) {
+            scrollEdgeEffectStyle(.hard, for: .bottom)
+                .scrollEdgeEffectHidden(true, for: .bottom)
+        } else {
+            self
+        }
+    }
+}
+
+/// A sheet's close button: the system's close role on iOS 26, "Done" before it.
+struct SheetCloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26, *) {
+            Button(role: .close, action: action)
+        } else {
+            Button(action: action) {
+                Text("Done")
+                    .bold()
+            }
+        }
     }
 }

@@ -96,8 +96,7 @@ struct TableGridView: View {
                     contentSize = size
                 }
             }
-            .scrollEdgeEffectStyle(.hard, for: .bottom)
-            .scrollEdgeEffectHidden(true, for: .bottom)
+            .hiddenBottomScrollEdge()
             .animation(.snappy, value: columnCount)
             .animation(.snappy, value: favorites.count)
             .animation(.snappy, value: recent.count)
@@ -143,8 +142,7 @@ struct TableGridView: View {
                 .padding(.horizontal, gridPadding)
                 .padding(.vertical, 12)
             }
-            .scrollEdgeEffectStyle(.hard, for: .bottom)
-            .scrollEdgeEffectHidden(true, for: .bottom)
+            .hiddenBottomScrollEdge()
             .scrollDismissesKeyboard(.immediately)
         }
     }

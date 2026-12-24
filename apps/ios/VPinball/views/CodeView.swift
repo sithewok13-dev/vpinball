@@ -49,36 +49,10 @@ struct CodeView: View {
                 .ignoresSafeArea()
                 .navigationTitle(url.lastPathComponent)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(role: .close) {
-                            handleDone()
-                        }
-                    }
-
-                    ToolbarItem(placement: .bottomBar) {
-                        Button {
-                            handleShare()
-                        } label: {
-                            Image(systemName: "square.and.arrow.up")
-                        }
-                        .accessibilityLabel("Share")
-                    }
-
-                    ToolbarSpacer(.flexible, placement: .bottomBar)
-
-                    if allowsClear {
-                        ToolbarItem(placement: .bottomBar) {
-                            Button {
-                                handleClear()
-                            } label: {
-                                Image(systemName: "trash")
-                            }
-                            .tint(.primary)
-                            .accessibilityLabel("Clear")
-                        }
-                    }
-                }
+                .codeToolbar(allowsClear: allowsClear,
+                             onDone: handleDone,
+                             onShare: handleShare,
+                             onClear: handleClear)
         }
         .onAppear {
             handleAppear()
@@ -125,4 +99,72 @@ struct CodeView: View {
     return CodeView(url: url,
                     language: .log,
                     allowsClear: true)
+}
+
+private extension View {
+    @ViewBuilder
+    func codeToolbar(allowsClear: Bool,
+                     onDone: @escaping () -> Void,
+                     onShare: @escaping () -> Void,
+                     onClear: @escaping () -> Void) -> some View
+    {
+        if #available(iOS 26, *) {
+            toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    SheetCloseButton(action: onDone)
+                }
+
+                ToolbarItem(placement: .bottomBar) {
+                    CodeShareButton(action: onShare)
+                }
+
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+
+                if allowsClear {
+                    ToolbarItem(placement: .bottomBar) {
+                        CodeClearButton(action: onClear)
+                    }
+                }
+            }
+        } else {
+            toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    SheetCloseButton(action: onDone)
+                }
+
+                ToolbarItemGroup(placement: .bottomBar) {
+                    CodeShareButton(action: onShare)
+
+                    Spacer()
+
+                    if allowsClear {
+                        CodeClearButton(action: onClear)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct CodeShareButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "square.and.arrow.up")
+        }
+        .accessibilityLabel("Share")
+    }
+}
+
+private struct CodeClearButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "trash")
+        }
+        .tint(.primary)
+        .accessibilityLabel("Clear")
+    }
 }

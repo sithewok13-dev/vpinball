@@ -242,7 +242,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .close) {
+                    SheetCloseButton {
                         handleDismiss()
                     }
                 }

@@ -368,7 +368,7 @@ struct EmptyStateView: View {
                     Link.docs.open()
                 }
                 .font(.subheadline.weight(.semibold))
-                .buttonStyle(.glass)
+                .glassButtonStyle()
                 .tint(.primary)
                 .padding(.top, 4)
             }
@@ -452,32 +452,56 @@ private struct LogoToolbarImage: View {
 }
 
 extension View {
+    @ViewBuilder
     func mainToolbar<Options: View, Import: View>(hasTables: Bool,
                                                   @ViewBuilder viewOptions: () -> Options,
                                                   @ViewBuilder importMenu: () -> Import) -> some View
     {
-        toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                SettingsToolbarButton()
+        if #available(iOS 26, *) {
+            toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    SettingsToolbarButton()
+                }
+
+                ToolbarItem(placement: .principal) {
+                    LogoToolbarImage()
+                }
+                .sharedBackgroundVisibility(.hidden)
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    viewOptions()
+                }
+
+                if hasTables {
+                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
+                }
+
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+
+                ToolbarItem(placement: .bottomBar) {
+                    importMenu()
+                }
             }
+        } else {
+            // Before iOS 26: the search field sits in the navigation bar
+            // (searchable's own place) and the import menu at the bottom right.
+            toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    SettingsToolbarButton()
+                }
 
-            ToolbarItem(placement: .principal) {
-                LogoToolbarImage()
-            }
-            .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .principal) {
+                    LogoToolbarImage()
+                }
 
-            ToolbarItem(placement: .topBarTrailing) {
-                viewOptions()
-            }
+                ToolbarItem(placement: .topBarTrailing) {
+                    viewOptions()
+                }
 
-            if hasTables {
-                DefaultToolbarItem(kind: .search, placement: .bottomBar)
-            }
-
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-
-            ToolbarItem(placement: .bottomBar) {
-                importMenu()
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Spacer()
+                    importMenu()
+                }
             }
         }
     }
@@ -485,8 +509,12 @@ extension View {
     @ViewBuilder
     func tableSearch(enabled: Bool, text: Binding<String>, isPresented: Binding<Bool>) -> some View {
         if enabled {
-            searchable(text: text, isPresented: isPresented, prompt: "Search Tables")
-                .searchToolbarBehavior(.minimize)
+            if #available(iOS 26, *) {
+                searchable(text: text, isPresented: isPresented, prompt: "Search Tables")
+                    .searchToolbarBehavior(.minimize)
+            } else {
+                searchable(text: text, isPresented: isPresented, prompt: "Search Tables")
+            }
         } else {
             self
         }
