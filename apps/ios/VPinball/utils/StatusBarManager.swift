@@ -66,7 +66,9 @@ class StatusBarManager {
                                  NSNumber(value: locked),
                                  .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         viewController.setNeedsUpdateOfSupportedInterfaceOrientations()
-        viewController.setNeedsUpdateOfPrefersInterfaceOrientationLocked()
+        if #available(iOS 26, *) {
+            viewController.setNeedsUpdateOfPrefersInterfaceOrientationLocked()
+        }
     }
 
     func ensureAttached() {
@@ -118,13 +120,17 @@ class StatusBarManager {
                             imp_implementationWithBlock(childNilBlock),
                             "@@:")
 
-            let lockedBlock: @convention(block) (AnyObject) -> Bool = { obj in
-                (objc_getAssociatedObject(obj, &StatusBarManager.kOrientationLockKey) as? NSNumber)?.boolValue ?? false
+            // The orientation lock preference is iOS 26's; before it the
+            // SDL_ORIENTATIONS hint (setOrientationLocked) does the locking.
+            if #available(iOS 26, *) {
+                let lockedBlock: @convention(block) (AnyObject) -> Bool = { obj in
+                    (objc_getAssociatedObject(obj, &StatusBarManager.kOrientationLockKey) as? NSNumber)?.boolValue ?? false
+                }
+                class_addMethod(sub,
+                                #selector(getter: UIViewController.prefersInterfaceOrientationLocked),
+                                imp_implementationWithBlock(lockedBlock),
+                                "B@:")
             }
-            class_addMethod(sub,
-                            #selector(getter: UIViewController.prefersInterfaceOrientationLocked),
-                            imp_implementationWithBlock(lockedBlock),
-                            "B@:")
 
             objc_registerClassPair(sub)
             subclass = sub
