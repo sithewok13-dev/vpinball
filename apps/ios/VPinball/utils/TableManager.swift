@@ -1031,8 +1031,10 @@ class TableManager {
     /// into the shared ROMs folder; and its other files next to the table they belong to. An
     /// archive holding only a machine's chip dumps is that machine's ROM.
     private func importArchive(url: URL, onProgress: ((Int) async -> Void)? = nil) async -> ImportResult? {
+        // A folder of its own: an archive inside an archive (ROMs zipped together, a table's ROM
+        // next to it) is unpacked while the outer one's folder is in use, often in the same second
         let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vpinball_import_\(Int(Date().timeIntervalSince1970))")
+            .appendingPathComponent("vpinball_import_\(UUID().uuidString)")
 
         if !TableFileOperations.createDirectory(tempDir) {
             return nil
